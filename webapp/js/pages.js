@@ -23,6 +23,7 @@ const PAGE_META = {
 export function initPages(a) { api = a; }
 
 export function openPage(key, opts = {}) {
+  if (viewer) { viewer.dispose(); viewer = null; }
   if (!PAGE_META[key]) key = 'twin';
   const root = $('#pageRoot');
   root.hidden = false;
@@ -74,7 +75,8 @@ async function pageTwin(body, opts) {
         <div class="ts-row" id="twFloors"></div>
         <h4 style="margin-top:14px">视图</h4>
         <div class="ts-row">
-          <button class="chip active" id="twExplode">楼层拆解</button>
+          <button class="chip" id="twSingle" aria-pressed="false">仅看本层</button>
+          <button class="chip" id="twExplode">楼层拆解</button>
           <button class="chip" id="twReset">复位视角</button>
           <button class="chip" id="twAuto">自动旋转</button>
         </div>
@@ -92,7 +94,7 @@ async function pageTwin(body, opts) {
     </div>`;
   hydrateIcons(body);
   const actions = $('#pgActions');
-  actions.innerHTML = `<span class="tag tag-green">模型已就绪</span>`;
+  actions.innerHTML = `<span class="tag tag-green">载入中</span>`;
 
   const floorsBox = $('#twFloors');
   floorsBox.innerHTML = FLOORS.map(f => `<button class="chip" data-f="${f.id}">${f.id}</button>`).join('') +
@@ -101,6 +103,7 @@ async function pageTwin(body, opts) {
   const wrap = $('#twWrap');
   try {
     const mod = await import('./three-view.js');
+    if (!wrap.isConnected) return;
     viewer = mod.createViewer(wrap, {
       explode: !!opts.explode,
       onSelect: (name) => {
@@ -121,12 +124,17 @@ async function pageTwin(body, opts) {
       }
     });
     const info = await viewer.ready;
+    if (!wrap.isConnected) return;
+    actions.innerHTML = '<span class="tag tag-green">模型已就绪</span>';
     $('#twLoading').remove();
     $('#twStat').textContent = `网格 ${info.meshes} · 三角面 ${(info.tris / 1000).toFixed(0)}k · 尺寸 ${info.size.x.toFixed(0)}×${info.size.z.toFixed(0)}×${info.size.y.toFixed(0)} m`;
     viewer.setSelected('FLOOR_03');
     viewer.setExplode(!!opts.explode);
     if (opts.explode) { $('#twExplode').classList.add('active'); }
   } catch (err) {
+    if (!wrap.isConnected) return;
+    viewer?.dispose(); viewer = null;
+    actions.textContent = '加载失败';
     console.error(err);
     const l = $('#twLoading');
     if (l) l.innerHTML = `<div style="text-align:center;max-width:420px">
@@ -135,21 +143,38 @@ async function pageTwin(body, opts) {
       请确认通过 http 服务访问（不要直接双击 index.html），并检查
       <span class="mono">assets/hetau_teaching_building.glb</span> 是否存在。</div></div>`;
     $('#twStat').textContent = '模型未加载';
+    return;
   }
 
   floorsBox.addEventListener('click', e => {
     const b = e.target.closest('.chip'); if (!b || !viewer) return;
     const map = { F1: 'FLOOR_01', F2: 'FLOOR_02', F3: 'FLOOR_03', F4: 'FLOOR_04', F5: 'FLOOR_05', F6: 'FLOOR_06', B1: 'FLOOR_B1' };
     $$('#twFloors .chip').forEach(c => c.classList.toggle('active', c === b));
-    viewer.setSelected(map[b.dataset.f]);
+    if (single.getAttribute('aria-pressed')==='true') viewer.showInterior(map[b.dataset.f]);
+    else viewer.setSelected(map[b.dataset.f]);
   });
+  const single=$('#twSingle');
+  function markSingle(on) {
+    single.classList.toggle('active',on);
+    single.setAttribute('aria-pressed',on);
+  }
+  single.onclick=()=>{
+    const on=single.getAttribute('aria-pressed')!=='true';
+    markSingle(on);
+    if(on) {
+      if(viewer.state.explode) viewer.setExplode(false);
+      $('#twExplode').classList.remove('active');
+      viewer.showInterior(viewer.state.selected);
+    } else viewer.resetCamera();
+  };
   $('#twExplode').onclick = (e) => {
+    markSingle(false);
     const on = !e.currentTarget.classList.contains('active');
     e.currentTarget.classList.toggle('active', on);
     viewer && viewer.setExplode(on);
     toast(`楼层${on ? '拆解' : '合并'}视图`, 'ok', 1400);
   };
-  $('#twReset').onclick = () => viewer && viewer.resetCamera();
+  $('#twReset').onclick = () => { markSingle(false); viewer.resetCamera(); };
   $('#twAuto').onclick = (e) => {
     const on = !e.currentTarget.classList.contains('active');
     e.currentTarget.classList.toggle('active', on);
@@ -249,10 +274,14 @@ function pageEvents(body) {
 }
 
 /* ============================ 工单管理 ============================ */
+export function refreshWorkOrders() {
+  if (current==='orders') pageOrders($('#pgBody'));
+  if (current==='resources') pageResources($('#pgBody'));
+}
 function pageOrders(body) {
   body.innerHTML = `
     <div class="grid-4" style="margin-bottom:16px">
-      ${kpi('工单总数', WORK_ORDERS.length, '单', '今日新增 3 单')}
+      ${kpi('工单总数', WORK_ORDERS.length, '单', `含已取消 ${WORK_ORDERS.filter(w=>w.state==='已取消').length} 单`)}
       ${kpi('执行中', WORK_ORDERS.filter(w => w.state === '执行中').length, '单', '机器人与保安协同', 'warn')}
       ${kpi('待处理', WORK_ORDERS.filter(w => w.state === '待处理').length, '单', '资源不足自动转待处理', 'bad')}
       ${kpi('已关闭', WORK_ORDERS.filter(w => w.state === '已关闭').length, '单', '均含处理意见', 'ok')}
@@ -290,10 +319,10 @@ function pageOrders(body) {
     </div>`;
   hydrateIcons(body);
   $('#pgNewOrder').onclick = () => api.dispatchDialog();
-  body.addEventListener('click', e => {
+  body.onclick = e => {
     const tr = e.target.closest('[data-wo]');
     if (tr) api.openWorkOrder(tr.dataset.wo);
-  });
+  };
 }
 
 /* ============================ 统计分析 ============================ */
@@ -393,12 +422,12 @@ function pageResources(body) {
   body.innerHTML = `
     <div class="grid-2" style="margin-bottom:16px">
       <div class="panel"><div class="panel-hd"><h3>可用资源</h3>
-        <div class="ph-right"><span class="tag tag-green">1 台空闲</span></div></div>
+        <div class="ph-right"><span class="tag tag-green">${RESOURCES.filter(r=>r.online && !r.busy).length} 个空闲</span></div></div>
         <div style="padding:12px">
           ${RESOURCES.map(r => `<div class="list-row" style="cursor:default">
             <span class="ic" data-icon="${r.kind === 'robot' ? 'robot2' : 'user'}"></span>
             <div class="lr-main"><b>${r.name}</b><em>${r.pos} · ${r.extra}</em></div>
-            <span class="tag ${r.busy ? 'tag-yellow' : 'tag-green'}">${r.busy ? '占用中' : '空闲'}</span>
+            <span class="tag ${r.busy ? 'tag-yellow' : 'tag-green'}">${!r.online ? '离线' : r.busy ? '占用中' : '空闲'}</span>
           </div>`).join('')}
         </div></div>
       <div class="panel"><div class="panel-hd"><h3>调度决策逻辑</h3></div>

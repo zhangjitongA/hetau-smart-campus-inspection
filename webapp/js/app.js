@@ -2,11 +2,11 @@
    主应用：渲染面板 + 交互装配
    ===================================================================== */
 import { hydrateIcons, icon } from './icons.js';
-import { $, $$, h, toast, modal, drawer, confirmBox, ringSet } from './ui.js';
-import { SITE, FLOORS, PEOPLE, ROBOTS, CAMERAS, STAT_ITEMS, EVENTS, AI_CASE, SUMMARY, WORK_ORDERS } from './data.js';
+import { $, $$, h, toast, modal, drawer, closeTopModal, confirmBox, ringSet } from './ui.js';
+import { SITE, FLOORS, PEOPLE, ROBOTS, RESOURCES, CAMERAS, STAT_ITEMS, EVENTS, AI_CASE, SUMMARY, WORK_ORDERS } from './data.js';
 import { BUILDING } from './building.js';
 import { initScene, scene } from './scene.js';
-import { initPages, openPage } from './pages.js';
+import { initPages, openPage, refreshWorkOrders } from './pages.js';
 
 /* ------------------------------ 全局状态 ------------------------------ */
 export const state = {
@@ -32,6 +32,8 @@ const NAV_ITEMS = [
 
 /* ------------------------------ 舞台缩放 ------------------------------ */
 function scaleStage() {
+  const stage = $('#stage');
+  stage.style.setProperty('--map-scale', Math.min(window.innerWidth - 18, 562) / 803);
   const s = Math.min(window.innerWidth / 1672, window.innerHeight / 941);
   $('#stage').style.transform = `scale(${s})`;
 }
@@ -136,8 +138,7 @@ function openHelp() {
   modal({
     title: '帮助 · 数据说明', iconName: 'info', width: 700,
     body: `<div class="info-box" style="margin-bottom:12px">
-      <b>能力边界：</b>本页所有设备、人员、事件均为<b>演示数据</b>；中央三维场景为<b>示意效果图</b>+
-      GLB 体量模型，房间布局为示意（isSchematic=true），不代表真实楼层图纸。
+      <b>能力边界：</b>本页所有设备、人员、事件均为<b>演示数据</b>；首页加载教学科研综合楼 GLB 模型，楼层与房间布局为实训示意。「巡检示意」展示模拟路线和设备点位。
     </div>
     <dl class="kv">
       <dt>实时/回放</dt><dd>摄像头画面为示例素材回放，非实时流</dd>
@@ -336,7 +337,7 @@ function initPeople() {
 
 export function openPerson(id) {
   const p = PEOPLE.find(x => x.id === id); if (!p) return;
-  drawer({
+  const panel=drawer({
     title: p.name, sub: `${p.role} · ${p.id}`, iconName: 'user',
     body: `<div class="profile">
       <img class="avatar-lg" src="${p.avatar}" alt="${p.name}">
@@ -360,7 +361,7 @@ export function openPerson(id) {
       <button class="btn" id="pLocate"><span class="ic" data-icon="pin"></span>在模型中定位</button>
       <button class="btn btn-primary" id="pCall"><span class="ic" data-icon="send"></span>发送呼叫</button>`
   });
-  const loc = $('#pLocate'); if (loc) loc.onclick = () => { selectFloor(p.floor); toast(`已定位 ${p.name}（${p.floor}）`, 'ok'); };
+  const loc = $('#pLocate'); if (loc) loc.onclick = () => { panel.close(); scene.locateEntity('guards',p.floor); };
   const call = $('#pCall'); if (call) call.onclick = () => {
     addEvent({ time: nowTime(), type: '人员调度', icon: 'users3', cat: 'robot', desc: `值班中心向 ${p.name} 发送现场呼叫`, src: '值班人员', status: '已发送', tone: 'cyan', detail: `对象 ${p.id}；通道：对讲（模拟）。` });
     toast(`已向 ${p.name} 发送呼叫`, 'ok');
@@ -368,62 +369,77 @@ export function openPerson(id) {
 }
 
 /* ------------------------------ 机器人 ------------------------------ */
+function toggleRobotConnection(r) {
+    r.online=!r.online;
+    r.state=r.online?'运行正常':'离线';
+    r.busy=WORK_ORDERS.some(w=>w.state==='执行中' && w.resourceIds?.includes(r.id));
+    Object.assign(RESOURCES.find(item=>item.id===r.id),{online:r.online,busy:r.busy});
+    addEvent({time:nowTime(),type:'设备状态',icon:'robot2',cat:'robot',desc:r.id+' '+r.state,
+      src:'设备遥测', status:r.online?'已上线':'已离线',tone:r.online?'green':'yellow',detail:'实训模拟连接状态切换'});
+    initRobots();
+    hydrateIcons($('#robotList'));
+    refreshWorkOrders();
+}
 function initRobots() {
   const box = $('#robotList');
+  $('#cardRobots h2 em').textContent='('+ROBOTS.filter(r=>r.online).length+'台在线)';
   box.innerHTML = ROBOTS.map(r => `
     <div class="robot" data-robot="${r.id}">
       <img class="rb-img" src="${r.img}" alt="${r.id}">
       <div class="rb-main">
-        <div class="rb-name"><b>${r.id}</b><em>${r.model}</em></div>
+        <div class="rb-name"><b>${r.id}</b><em>${r.model}</em><button class="robot-connection" data-connect="${r.id}" aria-label="${r.id} ${r.online ? '下线' : '上线'}">${r.online ? '下线' : '上线'}</button></div>
         <div class="rb-row">
-          <span class="batt"><i class="batt-ic ${r.battery < 70 ? 'lv2' : ''}"></i><b>${r.battery}%</b></span>
-          <span class="rb-pin"><span class="ic" data-icon="pin" style="width:13px;height:13px"></span>${r.floor} | ${r.patrolState || '巡检中'}</span>
-          <span class="rb-state ${r.busy ? '' : 'busy'}">${r.state}</span>
+          <span class="batt"><i class="batt-ic ${r.battery < 20 ? 'lv3' : r.battery < 70 ? 'lv2' : ''}" style="--charge:${r.battery/100}"></i><b>${r.battery}%</b></span>
+          <span class="rb-pin"><span class="ic" data-icon="pin" style="width:13px;height:13px"></span>${r.floor} · ${r.online ? (r.busy ? r.patrolState : '待命') : '离线'}</span>
+          <span class="rb-state ${r.online ? '' : 'busy'}">${r.state}</span>
         </div>
       </div>
     </div>`).join('');
-  box.addEventListener('click', e => {
+  box.onclick = e => {
+    const toggle=e.target.closest('[data-connect]');
+    if(toggle) return toggleRobotConnection(ROBOTS.find(r=>r.id===toggle.dataset.connect));
     const r = e.target.closest('.robot');
     if (r) openRobot(r.dataset.robot);
-  });
+  };
   const all = $('[data-act="robots-all"]');
   if (all) all.onclick = () => openPage('resources');
 }
 
 export function openRobot(id) {
   const r = ROBOTS.find(x => x.id === id); if (!r) return;
-  drawer({
+  const assignment=WORK_ORDERS.find(w=>w.state==='执行中' && w.resourceIds?.includes(id));
+  const panel=drawer({
     title: r.id, sub: `${r.model} · ${r.state}`, iconName: 'robot',
     body: `<div class="profile">
       <img src="${r.img}" style="width:110px;height:76px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,20,40,.6))">
       <div><div class="pf-name">${r.id}</div><div class="pf-role">${r.model} · 当前 ${r.floor} 层</div>
-      <div style="margin-top:8px"><span class="tag tag-green">${r.state}</span>
-      <span class="tag ${r.battery < 70 ? 'tag-yellow' : 'tag-cyan'}" style="margin-left:6px">电量 ${r.battery}%</span></div></div>
+      <div style="margin-top:8px"><span class="tag ${r.online ? 'tag-green' : 'tag-yellow'}">${r.state}</span>
+      <span class="tag ${r.battery < 70 ? 'tag-yellow' : 'tag-cyan'}" style="margin-left:6px">${r.online ? '电量' : '上次上报电量'} ${r.battery}%</span></div></div>
     </div>
     <div class="sec-t">实时遥测</div>
     <dl class="kv">
-      <dt>当前任务</dt><dd>${r.task} · ${r.taskId}</dd>
-      <dt>巡检路线</dt><dd>${r.route}</dd>
+      <dt>当前任务</dt><dd>${assignment ? assignment.room+' · '+assignment.type+' · '+assignment.id : '暂无派单'}</dd>
+      <dt>任务目标</dt><dd>${assignment?.room || '—'}</dd>
       <dt>速度</dt><dd>${r.speed} · 最近上报 ${r.lastReport}</dd>
       <dt>位姿</dt><dd>局部坐标 x=${r.pose.x.toFixed(1)} y=${r.pose.y.toFixed(1)} · ${r.pose.floor}</dd>
     </dl>
     <div class="sec-t" style="margin-top:16px">任务执行记录</div>
     <div class="steps">
-      <div class="step done"><b>接收复核任务</b><em>14:27:56 · 来自 Agent 派单</em></div>
-      <div class="step done"><b>到达目标楼层</b><em>14:29:10 · ${r.floor} 电梯厅</em></div>
-      <div class="step now"><b>近景补拍中</b><em>预计 14:33 回传证据</em></div>
-      <div class="step"><b>回传证据并释放资源</b><em>等待执行</em></div>
+      ${assignment ? `<div class="step done"><b>接收派单</b><em>${assignment.created} · ${assignment.id}</em></div>
+      <div class="step now"><b>${r.online?'执行中':'等待恢复连接'}</b><em>${assignment.room} · ${assignment.type}</em></div>` : '<div class="step"><b>等待派单</b></div>'}
     </div>`,
     footer: `<button class="btn" data-close-btn>关闭</button>
-      <button class="btn" id="rOffline"><span class="ic" data-icon="lock"></span>模拟离线</button>
+      <button class="btn" id="rOffline"><span class="ic" data-icon="lock"></span>${r.online ? '模拟离线' : '恢复在线'}</button>
       <button class="btn btn-primary" id="rLocate"><span class="ic" data-icon="pin"></span>模型定位</button>`
   });
-  const loc = $('#rLocate'); if (loc) loc.onclick = () => { selectFloor(r.floor); toast(`已在模型中定位 ${r.id}`, 'ok'); };
-  const off = $('#rOffline'); if (off) off.onclick = () => {
-    r.state = '离线'; r.busy = false;
-    toast(`${r.id} 已切换为离线：Agent 将改派可用保安（规则 R05）`, 'warn', 3600);
-    addEvent({ time: nowTime(), type: '设备状态', icon: 'robot2', cat: 'robot', desc: `${r.id} 被标记为离线，调度改派保安复核`, src: '调度 Agent', status: '已改派', tone: 'yellow', detail: '规则 R05：机器人不可用时查询可用保安，无人可用则进入 PENDING_DISPATCH。' });
-    initRobots();
+  panel.el.querySelector('#rLocate').onclick = () => {
+    panel.close();
+    scene.locateEntity('robots',r.floor);
+  };
+  panel.el.querySelector('#rOffline').onclick = () => {
+    toggleRobotConnection(r);
+    panel.close();
+    openRobot(id);
   };
 }
 
@@ -528,7 +544,7 @@ function initAI() {
   });
 }
 
-function closeAll() { import('./ui.js').then(({ closeTopModal }) => closeTopModal()); }
+function closeAll() { closeTopModal(); }
 
 function openAiDetail() {
   modal({
@@ -577,8 +593,9 @@ function openAiDetail() {
 
 /* 派发工单对话框 */
 export function dispatchDialog(presetRoom = 'F03-R02') {
+  const available=RESOURCES.find(r=>r.online && !r.busy);
   const m = modal({
-    title: '派发工单', iconName: 'user-add', width: 560,
+    native:true, title: '派发工单', iconName: 'user-add', width: 560,
     body: `
       <div class="form-row"><label>事件 / 房间</label>
         <select id="dwRoom">
@@ -588,12 +605,10 @@ export function dispatchDialog(presetRoom = 'F03-R02') {
         </select></div>
       <div class="form-row"><label>派发对象（依据在线 + 空闲校验）</label>
         <div class="radio-row" id="dwRes">
-          <div class="opt on" data-r="R-01">机器人 R-01（在线 · F3）</div>
-          <div class="opt" data-r="G-03">保安 王宇（在线 · 空闲）</div>
-          <div class="opt" data-r="G-02">保安 李娜（在线 · 忙碌）</div>
+          ${RESOURCES.map(r=>`<button class="opt ${r===available?'on':''}" data-r="${r.id}">${r.name}（${!r.online?'离线':r.busy?'占用中':'空闲'}）</button>`).join('')}
         </div></div>
       <div class="form-row"><label>任务说明</label>
-        <textarea id="dwNote">现场核实 F03-R02 设备温度异常与人员滞留情况，回传近景证据并提交处理意见。</textarea></div>
+        <textarea id="dwNote">现场核实异常情况，回传近景证据并提交处理意见。</textarea></div>
       <div class="form-row"><label>要求</label>
         <div class="radio-row" id="dwPri">
           <div class="opt on" data-p="normal">常规（15 分钟内响应）</div>
@@ -603,7 +618,9 @@ export function dispatchDialog(presetRoom = 'F03-R02') {
     footer: `<button class="btn" data-close-btn>取消</button>
       <button class="btn btn-primary" id="dwOk"><span class="ic" data-icon="send"></span>确认派发</button>`
   });
-  let res = 'R-01', pri = 'normal';
+  let res = available?.id, pri = 'normal';
+  const roomSelect=m.el.querySelector('#dwRoom');
+  if ([...roomSelect.options].some(o=>o.value===presetRoom)) roomSelect.value=presetRoom;
   m.el.querySelectorAll('#dwRes .opt').forEach(o => o.onclick = () => {
     m.el.querySelectorAll('#dwRes .opt').forEach(x => x.classList.remove('on'));
     o.classList.add('on'); res = o.dataset.r;
@@ -613,16 +630,27 @@ export function dispatchDialog(presetRoom = 'F03-R02') {
     o.classList.add('on'); pri = o.dataset.p;
   });
   m.el.querySelector('#dwOk').onclick = () => {
-    const busy = res === 'G-02' || res === 'R-01';
-    const room = m.el.querySelector('#dwRoom').value;
-    if (res === 'G-02') {
-      const err = m.el.querySelector('#dwErr');
-      err.textContent = '派发失败：保安 李娜 当前处于忙碌状态（后端占用校验拒绝）。请改派可用资源。';
+    const resource=RESOURCES.find(r=>r.id===res);
+    if (!resource?.online || resource.busy) {
+      const err=m.el.querySelector('#dwErr');
+      err.textContent=resource ? resource.name+' 当前'+(resource.online?'占用中':'已离线')+'，请选择空闲资源。' : '请选择在线且空闲的派发对象。';
       err.classList.add('show');
-      toast('派发失败：目标资源忙碌（规则 R04/R05 校验）', 'err', 3600);
       return;
     }
-    const taskNo = 'WO-20250116-004';
+    const room=roomSelect.value;
+    const now=new Date();
+    const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('');
+    const prefix='WO-'+day+'-';
+    const last=Math.max(0,...WORK_ORDERS.filter(w=>w.id.startsWith(prefix)).map(w=>Number(w.id.slice(prefix.length))));
+    const taskNo=prefix+String(last+1).padStart(3,'0');
+    const source=WORK_ORDERS.find(w=>w.room===room);
+    WORK_ORDERS.unshift({id:taskNo,room,floor:'F'+Number(room.slice(1,3)),type:pri==='high'?'加急现场复核':'现场复核',
+      state:'执行中',owner:resource.name,resourceIds:[res],event:source?.event || '现场派单',created:nowTime(),
+      rule:'R04 / R05',note:m.el.querySelector('#dwNote').value.trim()});
+    resource.busy=true;
+    const robot=ROBOTS.find(r=>r.id===res);
+    if(robot) { robot.busy=true; initRobots(); hydrateIcons($('#robotList')); }
+    refreshWorkOrders();
     m.close();
     toast(`工单 ${taskNo} 已派发至 ${res}`, 'ok', 2600);
     addEvent({
@@ -780,13 +808,14 @@ export function nowTime() {
 
 /* ------------------------------ 工单详情 ------------------------------ */
 export function openWorkOrder(id) {
-  const wo = WORK_ORDERS.find(w => w.id === id) || WORK_ORDERS[0];
-  drawer({
+  const wo = WORK_ORDERS.find(w => w.id === id);
+  if (!wo) return;
+  const active=!['已关闭','已取消'].includes(wo.state);
+  const panel=drawer({
     title: wo.id, sub: `${wo.type} · ${wo.state}`, iconName: 'clipboard-list',
     body: `<div class="status-flow" style="margin-bottom:14px">
         <span class="sf done">生成</span><span class="arw">›</span>
-        <span class="sf ${wo.state === '已关闭' ? 'done' : 'now'}">${wo.state}</span><span class="arw">›</span>
-        <span class="sf ${wo.state === '已关闭' ? 'done' : ''}">关闭</span>
+        <span class="sf ${active ? 'now' : 'done'}">${wo.state}</span>
       </div>
       <dl class="kv">
         <dt>关联事件</dt><dd class="mono">${wo.event}</dd>
@@ -794,24 +823,45 @@ export function openWorkOrder(id) {
         <dt>派发对象</dt><dd>${wo.owner}</dd>
         <dt>生成时间</dt><dd>${wo.created}</dd>
         <dt>规则依据</dt><dd>${wo.rule}</dd>
-        <dt>说明</dt><dd>${wo.note}</dd>
+        <dt>说明</dt><dd data-order-note></dd>
       </dl>
       <div class="sec-t" style="margin-top:16px">执行记录</div>
       <div class="steps">
         <div class="step done"><b>事件生成</b><em>${wo.created} · Agent 工具链完成</em></div>
         <div class="step ${wo.state !== '待处理' ? 'done' : 'now'}"><b>资源派发</b><em>${wo.owner}</em></div>
-        <div class="step ${wo.state === '已关闭' ? 'done' : ''}"><b>人工确认并关闭</b><em>${wo.state === '已关闭' ? '处理意见已写入' : '等待授权保安提交处理意见（R07）'}</em></div>
+        ${wo.state==='已取消' ? '<div class="step done"><b>派单已撤回</b><em>本次派单结束</em></div>' : `<div class="step ${wo.state === '已关闭' ? 'done' : ''}"><b>人工确认并关闭</b><em>${wo.state === '已关闭' ? '处理意见已写入' : '等待授权保安提交处理意见（R07）'}</em></div>`}
       </div>`,
     footer: `<button class="btn" data-close-btn>关闭</button>
       <button class="btn" id="woAppend"><span class="ic" data-icon="download"></span>导出证据包</button>
-      <button class="btn btn-primary" id="woClose"><span class="ic" data-icon="check"></span>提交处理意见</button>`
+      ${active?'<button class="btn" id="woCancel">取消派单</button><button class="btn btn-primary" id="woClose">提交处理意见</button>':''}`
   });
-  const c = $('#woClose'); if (c) c.onclick = () => {
+  panel.el.querySelector('[data-order-note]').textContent=wo.note;
+  function finishOrder(status) {
+    wo.state=status;
+    for(const id of wo.resourceIds || []) {
+      const resource=RESOURCES.find(r=>r.id===id);
+      resource.busy=WORK_ORDERS.some(w=>w.state==='执行中' && w.resourceIds?.includes(id));
+      const robot=ROBOTS.find(r=>r.id===id);
+      if(robot) robot.busy=resource.busy;
+    }
+    initRobots();
+    hydrateIcons($('#robotList'));
+    refreshWorkOrders();
+    panel.close();
+  }
+  const cancel=panel.el.querySelector('#woCancel');
+  if(cancel) cancel.onclick=async()=>{
+    if (!await confirmBox({title:'取消派单',okText:'确认取消派单',cancelText:'保留派单',text:`取消工单 ${wo.id} 并释放本次派发占用的资源？`})) return;
+    finishOrder('已取消');
+    addEvent({time:nowTime(),type:'取消派单',icon:'clipboard-list',cat:'order',desc:`${wo.id} 已取消派单`,src:'值班人员',status:'已取消',tone:'yellow',detail:'本次派单已撤回。'});
+    toast('已取消派单 '+wo.id,'ok');
+  };
+  const c = panel.el.querySelector('#woClose'); if (c) c.onclick = () => {
     confirmBox({ title: '提交处理意见', okText: '提交并关闭',
       text: `工单 <b>${wo.id}</b>：提交后将校验操作者角色与处理意见完整性（规则 R07）。<br><br>处理意见：已现场核实，设备温度恢复正常，人员为授权维护人员。` })
       .then(ok => {
         if (!ok) return;
-        wo.state = '已关闭';
+        finishOrder('已关闭');
         toast(`工单 ${wo.id} 已关闭，证据与日志已归档`, 'ok', 3000);
         addEvent({ time: nowTime(), type: '工单关闭', icon: 'check-circle', cat: 'order', desc: `工单 #${wo.id} 已由保安提交处理意见并关闭`, src: '保安 李娜', status: '已关闭', tone: 'green', detail: '状态 PENDING_CLOSE → CLOSED；证据引用与日志已写入本地库。' });
       });
@@ -833,7 +883,7 @@ function init() {
   initAI();
   initStats();
   initTimeline();
-  initScene(state, { selectFloor, openCamera, toast, addEvent, nowTime });
+  initScene(state, { selectFloor, openCamera, openRobot, openPerson, toast, addEvent, nowTime });
   initPages({
     state, selectFloor, openCamera, openWorkOrder, dispatchDialog, toast, addEvent, nowTime,
     openPerson, openRobot
@@ -842,14 +892,21 @@ function init() {
   // 全局快捷键
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if ($('#pageRoot').hidden === false) { import('./pages.js').then(m => m.closePage()); }
-      else import('./ui.js').then(m => m.closeTopModal());
+      if ($('#modalRoot').childElementCount || $('#drawerRoot').childElementCount) import('./ui.js').then(m => m.closeTopModal());
+      else if (!$('#pageRoot').hidden) import('./pages.js').then(m => m.closePage());
       return;
     }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (!$('#pageRoot').hidden || $('#modalRoot').childElementCount || $('#drawerRoot').childElementCount) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const views = Array.from(document.querySelectorAll('#viewTabs button'), b => b.dataset.view);
+      const step = e.key === 'ArrowRight' ? 1 : -1;
+      scene.setView(views[(views.indexOf(state.view) + step + views.length) % views.length]);
+      e.preventDefault();
+    }
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     if (e.key === 'r' || e.key === 'R') { scene.resetView(); toast('视图已复位', 'ok', 1200); }
-    if (e.key === '1' || e.key === '6') { selectFloor('F' + e.key); }
+    if (/^[1-6]$/.test(e.key)) { selectFloor('F' + e.key); }
   });
 
   // 数据回放：每 8 秒追加一条“回放”日志（可关闭）
@@ -862,7 +919,7 @@ function init() {
       { type: '视频巡检', icon: 'cctv', cat: 'system', desc: '定时抽帧检测完成：32 路摄像头，未发现新增异常', src: '系统', status: '已完成', tone: 'green', detail: '抽帧间隔 5s；检测器 ACSR；本批次耗时 1.8s。' },
       { type: '定位上报', icon: 'robot2', cat: 'robot', desc: `巡检机器人 R-02 上报新位置（F4 西侧走廊）`, src: '机器人 R-02', status: '已上报', tone: 'cyan', detail: '局部坐标系 building-local；非真实 SLAM 定位。' }
     ];
-    const e = casual[Math.floor(Math.random() * casual.length)];
+    const e = ROBOTS[1].online ? casual[Math.floor(Math.random() * casual.length)] : casual[0];
     addEvent({ time: nowTime(), ...e });
   }, 8000);
 

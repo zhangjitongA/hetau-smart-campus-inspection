@@ -50,14 +50,14 @@ export const PEOPLE = [
 export const ROBOTS = [
   {
     id: 'R-01', model: '智能巡检机器人', floor: 'F3', floorSrc: 'F03',
-    battery: 82, task: 'F3 教室区复核', patrolState: '巡检中', state: '运行正常', busy: true,
+    online: true, battery: 82, task: 'F3 教室区复核', patrolState: '巡检中', state: '运行正常', busy: true,
     img: 'assets/img/robot1.png', speed: '0.8 m/s', lastReport: '14:27:41',
     taskId: 'WO-20250116-003', route: 'F3 走廊 → F03-R02 → 东侧电梯厅',
     pose: { x: 24.0, y: -12.0, floor: 'F03' }
   },
   {
     id: 'R-02', model: '智能巡检机器人', floor: 'F4', floorSrc: 'F04',
-    battery: 67, task: 'F4 实验室例行巡检', patrolState: '巡检中', state: '运行正常', busy: true,
+    online: true, battery: 67, task: 'F4 实验室例行巡检', patrolState: '巡检中', state: '运行正常', busy: true,
     img: 'assets/img/robot2.png', speed: '0.6 m/s', lastReport: '14:27:05',
     taskId: 'WO-20250116-002', route: 'F4 走廊 → F04-R01 → 西侧楼梯间',
     pose: { x: -28.0, y: 34.45, floor: 'F04' }
@@ -189,12 +189,12 @@ export const SUMMARY = {
 export const WORK_ORDERS = [
   {
     id: 'WO-20250116-003', event: 'EV-20250116-003', room: 'F03-R02', floor: 'F3',
-    type: '设备异常复核', state: '执行中', owner: 'R-01 / 李娜', created: '14:27:56',
+    type: '设备异常复核', state: '执行中', resourceIds:['R-01','G-02'], owner: 'R-01 / 李娜', created: '14:27:56',
     rule: 'R02 / R06', note: '人员滞留 + 设备温度异常，需现场近景补拍与人工确认'
   },
   {
     id: 'WO-20250116-002', event: 'EV-20250116-002', room: 'F04-R01', floor: 'F4',
-    type: '例行巡检', state: '执行中', owner: 'R-02', created: '14:02:11',
+    type: '例行巡检', state: '执行中', resourceIds:['R-02'], owner: 'R-02', created: '14:02:11',
     rule: 'R04', note: '生化实验室日常巡检（计划任务）'
   },
   {

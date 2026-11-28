@@ -3,114 +3,106 @@
    ===================================================================== */
 import { hydrateIcons, icon } from './icons.js';
 import { $, $$, h, modal, drawer, toast, ringSet } from './ui.js';
-import { FLOORS, CAMERAS, ROBOTS, PEOPLE, AI_CASE } from './data.js';
+import { FLOORS, CAMERAS, PEOPLE, ROBOTS } from './data.js';
 import { BUILDING } from './building.js';
 
-/* 热点（相对场景卡片左上角，坐标取自效果图标注位置） */
-const MARKERS = [
-  { id: 'F03-R01', kind: 'room', left: 250, top: 246, w: 112, h: 46 },
-  { id: 'F03-R02', kind: 'room', left: 408, top: 250, w: 124, h: 48 },
-  { id: 'F03-R03', kind: 'room', left: 588, top: 246, w: 112, h: 46 },
-  { id: 'R-01', kind: 'robot', left: 508, top: 280, w: 192, h: 100 }
-];
-
-/* 各楼层在效果图中的高度位置（用于聚光遮罩） */
-const FLOOR_Y = { F6: 116, F5: 180, F4: 246, F3: 312, F2: 378, F1: 444 };
-
-/* 开关型图层标记 */
-const PINS = {
-  cameras: [
-    { id: 'C01-F1-大厅', x: 236, y: 486, tone: 'cyan' },
-    { id: 'C08-F3-走廊', x: 452, y: 338, tone: 'cyan' },
-    { id: 'C12-F3-R02', x: 300, y: 344, tone: 'red' },
-    { id: 'C18-F4-实验区', x: 618, y: 252, tone: 'cyan' }
-  ],
-  robots: [
-    { id: 'R-01', x: 522, y: 300, tone: 'green' },
-    { id: 'R-02', x: 648, y: 372, tone: 'green' }
-  ],
-  guards: [
-    { id: 'G-01', x: 566, y: 262, tone: 'blue' },
-    { id: 'G-02', x: 344, y: 356, tone: 'blue' },
-    { id: 'G-03', x: 604, y: 196, tone: 'blue' }
-  ]
-};
-
-export const scene = {
-  state: null,
-  cam: { s: 1, tx: 0, ty: 0 },
-  resetView() { this.applyCam(1, 0, 0, true); },
-  onFloorChange() {},
-  applyCam() {}
-};
+export const scene = {state:null};
 
 export function initScene(state, api) {
   scene.state = state;
   scene.api = api;
 
   const card = $('#cardScene');
-  const img = $('#sceneImg');
-  const hot = $('#hotspots');
+  let routeForFloor;
+  let viewer;
+  const floorNode = id => 'FLOOR_' + id.slice(1).padStart(2, '0');
 
-  /* ---------- 相机容器：图片与热点一起缩放 ---------- */
-  const camWrap = h('div', { class: 'scene-cam', id: 'sceneCam' });
-  camWrap.style.cssText = 'position:absolute;inset:0;z-index:1;transform-origin:50% 50%;transition:transform .22s cubic-bezier(.2,.8,.3,1)';
-  card.insertBefore(camWrap, img);
-  camWrap.appendChild(img);
-  camWrap.appendChild(hot);
+  let requestedInterior = false;
+  const points = [
+    ...CAMERAS.map((c,i)=>({
+      id:c.id, short:c.id.split('-')[0], label:c.name, layer:'cameras', icon:icon('cctv'),
+      floor:floorNode(c.floor), node:['CAM_F01_01','CAM_F03_02','ROOM_F03_R02','CAM_F04_01'][i]
+    })),
+    ...ROBOTS.map(r=>({id:r.id, short:r.id, label:r.model+' '+r.id, layer:'robots',
+      icon:icon('robot2'), floor:floorNode(r.floor), x:r.pose.x,y:r.pose.y})),
+    ...PEOPLE.map((p,i)=>({id:p.id,short:p.name,label:p.name+' · '+p.floor,layer:'guards',
+      icon:icon('user'),floor:floorNode(p.floor),x:[55,6,-54][i],y:[0,-18,22][i]}))
+  ];
+  async function loadModel() {
+    try {
+      const [{createViewer},{patrolRoute}]=await Promise.all([import('./three-view.js'),import('./model-display.js')]);
+      routeForFloor=patrolRoute;
+      viewer = createViewer($('#modelStage'), {
+        points,
+        onOpen(p) {
+          if (p.layer === 'cameras') api.openCamera(p.id);
+          if (p.layer === 'robots') api.openRobot(p.id);
+          if (p.layer === 'guards') api.openPerson(p.id);
+        },
+        onPick({ room, floor }) {
+          const level = FLOORS.find(f => floorNode(f.id) === floor);
+          if (level && (!room || !requestedInterior || level.id!==state.floor)) api.selectFloor(level.id);
+          if (room && level) openRoomCard(roomOf(room.replace('ROOM_', '').replace('_', '-')));
+        }
+      });
+      await viewer.ready;
+      viewer.setSelected(floorNode(state.floor));
+      viewer.setExplode(state.tools.explode);
+      syncScene();
+      if(requestedInterior) viewer.showInterior(floorNode(state.floor));
+      $('#modelStatus').hidden = true;
+    } catch (error) {
+      viewer?.dispose();
+      viewer = null;
+      $('#modelStatus').innerHTML = '模型未能载入 <button type="button">重新加载</button>';
+      $('#modelStatus button').onclick = () => {
+        $('#modelStatus').textContent = '正在载入建筑模型…';
+        loadModel();
+      };
+      console.warn('建筑模型载入失败', error);
+    }
+  }
 
-  /* 巡检路线流光（贴合效果图中的巡检路径） */
-  const routeGlow = $('#routeGlow');
-  routeGlow.innerHTML = `<svg viewBox="0 0 803 578" preserveAspectRatio="none">
-      <polyline class="rg-line" points="206,352 300,342 404,331 500,325 574,321 652,316"/>
-    </svg>`;
-  camWrap.appendChild(routeGlow);
-
-  const applyCam = (s, tx, ty, instant = false) => {
-    const st = scene.cam;
-    st.s = Math.min(2.4, Math.max(1, s));
-    const lim = 300 * (st.s - 1) + 60;
-    st.tx = Math.max(-lim, Math.min(lim, tx));
-    st.ty = Math.max(-lim * 0.7, Math.min(lim * 0.7, ty));
-    if (instant) camWrap.style.transition = 'none';
-    camWrap.style.transform = `translate(${st.tx}px, ${st.ty}px) scale(${st.s})`;
-    if (instant) requestAnimationFrame(() => { camWrap.style.transition = ''; });
-    const needle = $('#compass .needle');
-    if (needle) needle.style.transform = `rotate(${(-st.tx / 6).toFixed(1)}deg)`;
+  const single=$('#singleFloor');
+  function syncScene() {
+    const floor=FLOORS.find(f=>f.id===state.floor);
+    const itinerary=state.view==='map';
+    viewer?.setLayers({...state.tools,itinerary});
+    single.classList.toggle('active',requestedInterior);
+    single.setAttribute('aria-pressed',requestedInterior);
+    $('#modelHint').textContent=requestedInterior ? floor.id+' 单层 · 悬停或点按房间' : floor.id+' 已选 · 整栋视图';
+    const guide=$('#routeGuide');
+    guide.hidden=!itinerary || !state.tools.route;
+    if(!guide.hidden && routeForFloor) {
+      const route=routeForFloor(floor.src);
+      guide.innerHTML=`<strong>${floor.id} 巡检路线</strong><ol>${route.stops.map(t=>`<li>${t}</li>`).join('')}</ol>`;
+    }
+  }
+  single.onclick=()=>{
+    if (!['model','map'].includes(state.view)) setView('model');
+    requestedInterior=!requestedInterior;
+    if(requestedInterior) {
+      if(state.tools.explode) setExploded(false);
+      viewer?.showInterior(floorNode(state.floor));
+    } else viewer?.resetCamera();
+    syncScene();
   };
-  scene.applyCam = applyCam;
-  scene.resetView = () => { applyCam(1, 0, 0); toast('已复位到全局视角', 'ok', 1400); };
-
-  /* ---------- 拖动 / 滚轮 ---------- */
-  let dragging = false, sx = 0, sy = 0, stx = 0, sty = 0;
-  card.addEventListener('pointerdown', e => {
-    if (e.target.closest('button,.hs,.view-tabs,.floor-panel,.scene-tools,.obj-pop,.scene-ctrl')) return;
-    dragging = true; sx = e.clientX; sy = e.clientY; stx = scene.cam.tx; sty = scene.cam.ty;
-    card.style.cursor = 'grabbing';
-  });
-  window.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    applyCam(scene.cam.s, stx + (e.clientX - sx), sty + (e.clientY - sy));
-  });
-  window.addEventListener('pointerup', () => { dragging = false; card.style.cursor = ''; });
-  card.addEventListener('wheel', e => {
-    if (e.target.closest('.floor-panel,.scene-tools,.obj-pop')) return;
-    e.preventDefault();
-    applyCam(scene.cam.s * (e.deltaY < 0 ? 1.12 : 0.89), scene.cam.tx, scene.cam.ty);
-  }, { passive: false });
-
-  $('#zoomIn').onclick = () => applyCam(scene.cam.s * 1.18, scene.cam.tx, scene.cam.ty);
-  $('#zoomOut').onclick = () => applyCam(scene.cam.s * 0.85, scene.cam.tx, scene.cam.ty);
-  $('#viewReset').onclick = () => scene.resetView();
-  $('#compass').onclick = () => { applyCam(1, 0, 0); toast('已复位为正北视角', 'ok', 1300); };
+  scene.resetView=()=>{
+    requestedInterior=false;
+    viewer?.resetCamera();
+    syncScene();
+  };
+  $('#zoomIn').onclick=()=>viewer?.zoom(0.85);
+  $('#zoomOut').onclick=()=>viewer?.zoom(1.18);
+  $('#viewReset').onclick=scene.resetView;
 
   /* ---------- 楼层面板 ---------- */
   const fpList = $('#fpList');
   fpList.innerHTML = FLOORS.map(f => `
-    <div class="fp-item${f.id === state.floor ? ' active' : ''}" data-floor="${f.id}">
+    <button class="fp-item${f.id === state.floor ? ' active' : ''}" data-floor="${f.id}">
       <span class="fp-id">${f.id}</span><span class="fp-name">${f.zone}</span>
       <i class="fp-dot ${f.state !== 'clear' ? f.state : ''}"></i>
-    </div>`).join('');
+    </button>`).join('');
   fpList.addEventListener('click', e => {
     const it = e.target.closest('.fp-item');
     if (it) api.selectFloor(it.dataset.floor);
@@ -123,13 +115,9 @@ export function initScene(state, api) {
   /* ---------- 楼层聚焦 ---------- */
   scene.onFloorChange = (id) => {
     $$('.fp-item').forEach(el => el.classList.toggle('active', el.dataset.floor === id));
-    const focus = $('#floorFocus');
-    if (id === 'F3') { focus.hidden = true; }
-    else {
-      focus.hidden = false;
-      focus.style.setProperty('--fy', FLOOR_Y[id] + 'px');
-      focus.dataset.label = `${id} · ${(FLOORS.find(f => f.id === id) || {}).zone || ''}`;
-    }
+    if (requestedInterior) viewer?.showInterior(floorNode(id));
+    else viewer?.setSelected(floorNode(id));
+    syncScene();
     if (state.view === 'plan') renderPlan(id);
     if (state.view === 'chart') renderCharts(id);
     hidePop();
@@ -143,7 +131,15 @@ export function initScene(state, api) {
     $$('#viewTabs .vt').forEach(b => b.classList.toggle('active', b.dataset.view === v));
     const card = $('#cardScene');
     const alt = $('#sceneAlt');
-    if (v === 'model') {
+    card.dataset.view = v;
+    if (v==='map') {
+      state.tools.route=true;
+      $('[data-tool="route"]').classList.add('active');
+      $('[data-tool="route"]').setAttribute('aria-pressed','true');
+    }
+    syncScene();
+    viewer?.refresh();
+    if (v === 'model' || v === 'map') {
       card.classList.remove('alt-view');
       alt.hidden = true;
     } else {
@@ -158,7 +154,7 @@ export function initScene(state, api) {
   /* ---------- 平面图 ---------- */
   function renderPlan(floorId) {
     const alt = $('#sceneAlt');
-    const fl = BUILDING.floors.find(f => f.id === floorId) || BUILDING.floors[3];
+    const fl = BUILDING.floors.find(f => f.id === FLOORS.find(level => level.id === floorId)?.src);
     const W = BUILDING.extent.w, D = BUILDING.extent.d;
     const stateOf = r => {
       if (r.id === 'F03-R02') return 'abnormal';
@@ -274,33 +270,6 @@ export function initScene(state, api) {
     hydrateIcons(alt);
   }
 
-  /* ---------- 热点 ---------- */
-  const fix = FLOORS.find(f => f.id === 'F3');
-  hot.innerHTML = MARKERS.map(m => {
-    if (m.kind === 'room') {
-      const room = roomOf(m.id);
-      return `<div class="hs tip" data-kind="room" data-id="${m.id}" data-tip="${m.id} · ${room.name}"
-        style="left:${m.left}px;top:${m.top}px;width:${m.w}px;height:${m.h}px"></div>`;
-    }
-    return `<div class="hs tip" data-kind="robot" data-id="${m.id}" data-tip="巡检机器人 R-01 · F3 复核中"
-      style="left:${m.left}px;top:${m.top}px;width:${m.w}px;height:${m.h}px">
-      <span class="hs-pulse"></span></div>`;
-  }).join('');
-
-  hot.addEventListener('click', e => {
-    const hs = e.target.closest('.hs'); if (!hs) return;
-    if (hs.dataset.kind === 'room') openRoomCard(roomOf(hs.dataset.id), 'marker', hs);
-    else {
-      const r = ROBOTS.find(x => x.id === hs.dataset.id);
-      api.openRobot ? api.openRobot(r.id) : toast('机器人详情', 'info');
-    }
-  });
-  // 机器人热点交给 app 的 drawer
-  hot.addEventListener('click', e => {
-    const hs = e.target.closest('.hs'); if (!hs || hs.dataset.kind !== 'robot') return;
-    import('./app.js').then(m => m.openRobot(hs.dataset.id));
-  });
-
   function roomOf(id) {
     for (const f of BUILDING.floors) {
       const r = f.rooms.find(x => x.id === id);
@@ -340,16 +309,12 @@ export function initScene(state, api) {
       </div>`;
     hydrateIcons(pop);
     // 定位
-    let left, top;
-    if (anchorEl) {
-      const r = anchorEl.getBoundingClientRect(), cr = card.getBoundingClientRect();
-      left = (r.left - cr.left) / (cr.width / 803) + r.width / (cr.width / 803) + 8;
-      top = (r.top - cr.top) / (cr.height / 578) - 20;
-    } else {
-      left = 300; top = 340;
-    }
-    if (left + 250 > 800) left = Math.max(6, left - 262);
-    if (top + 190 > 570) top = Math.max(6, top - 170);
+    const bounds = card.getBoundingClientRect();
+    const anchor = anchorEl?.getBoundingClientRect();
+    const leftEdge = anchor ? (anchor.right - bounds.left) * card.offsetWidth / bounds.width + 8 : (card.clientWidth - pop.offsetWidth) / 2;
+    const topEdge = anchor ? (anchor.top - bounds.top) * card.offsetHeight / bounds.height - 20 : card.clientHeight * 0.54;
+    const left = Math.max(6, Math.min(leftEdge, card.clientWidth - pop.offsetWidth - 6));
+    const top = Math.max(6, Math.min(topEdge, card.clientHeight - pop.offsetHeight - 55));
     pop.style.left = left + 'px'; pop.style.top = top + 'px';
     pop.querySelector('[data-close-pop]').onclick = hidePop;
     pop.querySelector('[data-op-cam]').onclick = () => api.openCamera(isAb ? 'C12-F3-R02' : 'C08-F3-走廊');
@@ -373,54 +338,35 @@ export function initScene(state, api) {
   });
 
   function toggleTool(btn, key) {
-    const on = !btn.classList.contains('active');
+    if (state.view !== 'map' && state.view !== 'model') setView('model');
+    const on = !state.tools[key];
+    btn.setAttribute('aria-pressed', on);
+
     btn.classList.toggle('active', on);
     state.tools[key] = on;
-    renderPins();
+    syncScene();
     const names = { route: '巡检路线', cameras: '摄像头点位', robots: '机器人位置', guards: '巡检人员位置' };
     toast(`${names[key]} 已${on ? '显示' : '隐藏'}`, 'ok', 1400);
   }
   scene.toggleTool = toggleTool;
+  scene.locateEntity = (layer, floor) => {
+    setView('model');
+    if (!state.tools[layer]) toggleTool($('[data-tool="'+layer+'"]'),layer);
+    api.selectFloor(floor);
+  };
 
-  function renderPins() {
-    $('#scenePins')?.remove();
-    const on = state.tools;
-    const html = [];
-    if (on.cameras) PINS.cameras.forEach(p => html.push(pinHTML(p, 'cam')));
-    if (on.robots) PINS.robots.forEach(p => html.push(pinHTML(p, 'robot')));
-    if (on.guards) PINS.guards.forEach(p => html.push(pinHTML(p, 'guard')));
-    if (!html.length) return;
-    const wrap = h('div', { class: 'scene-pins', id: 'scenePins' }, html.join(''));
-    wrap.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none';
-    camWrap.appendChild(wrap);
-    hydrateIcons(wrap);
-    wrap.querySelectorAll('.pin').forEach(el => {
-      el.style.pointerEvents = 'auto';
-      el.onclick = () => {
-        const k = el.dataset.kind, id = el.dataset.id;
-        if (k === 'cam') api.openCamera(id);
-        else if (k === 'robot') import('./app.js').then(m => m.openRobot(id));
-        else import('./app.js').then(m => m.openPerson(id));
-      };
-    });
+  function setExploded(on) {
+    state.tools.explode=on;
+    viewer?.setExplode(on);
+    const button=$('[data-tool="explode"]');
+    button.classList.toggle('active',on);
+    button.setAttribute('aria-pressed',on);
   }
-  function pinHTML(p, kind) {
-    const tone = { cam: '#6fe6ff', robot: '#25e08c', guard: '#7fb8ff', red: '#ff5566' }[p.tone || kind] || '#6fe6ff';
-    const ic = kind === 'cam' ? 'cctv' : kind === 'robot' ? 'robot2' : 'user';
-    return `<button class="pin" data-kind="${kind}" data-id="${p.id}"
-      style="position:absolute;left:${p.x}px;top:${p.y}px;transform:translate(-50%,-50%);
-      width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
-      background:rgba(6,24,42,.85);border:1.5px solid ${tone};color:${tone};
-      box-shadow:0 0 14px ${tone}66, inset 0 0 8px ${tone}33;cursor:pointer"
-      title="${p.id}"><span class="ic" data-icon="${ic}" style="width:14px;height:14px"></span></button>`;
-  }
-  // 初始：机器人与人员点位默认开启（与参考图一致）
-  renderPins();
-  setTimeout(() => hydrateIcons(document.getElementById('scenePins') || document.createElement('div')), 0);
-
   function openExplode() {
-    import('./pages.js').then(m => m.openPage('twin', { explode: true }));
-    toast('进入可旋转三维模型（GLB），可拖动旋转 / 滚轮缩放', 'info', 2600);
+    requestedInterior=false;
+    if (!['map','model'].includes(state.view)) setView('model');
+    setExploded(!state.tools.explode);
+    syncScene();
   }
   scene.openExplode = openExplode;
 
@@ -519,7 +465,6 @@ export function initScene(state, api) {
     $('#rdOrder').onclick = () => import('./app.js').then(m => m.dispatchDialog(room.id));
   }
 
-  /* 初始视图渲染 */
-  renderPins();
+  loadModel();
   hydrateIcons(document);
 }

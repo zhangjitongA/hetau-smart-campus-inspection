@@ -37,9 +37,9 @@ export function toast(msg, kind = 'ok', ms = 2600) {
 /* ------------------------------ 弹窗 ------------------------------ */
 let modalStack = [];
 
-export function modal({ title, body, footer, width = 720, height = null, cls = '', iconName = 'info', onClose }) {
+export function modal({ title, body, footer, width = 720, height = null, cls = '', iconName = 'info', onClose, native = false }) {
   const mask = h('div', { class: 'mask' });
-  const box = h('div', { class: `modal ${cls}` }, '');
+  const box = h(native ? 'dialog' : 'div', { class: `modal ${cls}`, 'aria-label': title }, '');
   box.style.width = width + 'px';
   if (height) box.style.height = height + 'px';
   box.style.maxHeight = 'calc(100vh - 60px)';
@@ -53,12 +53,25 @@ export function modal({ title, body, footer, width = 720, height = null, cls = '
     ${footer ? `<div class="modal-ft">${footer}</div>` : ''}
   `;
   hydrateIcons(box);
-  $('#modalRoot').append(mask, box);
+  if (native) {
+    $('#modalRoot').append(box);
+    box.showModal();
+  } else $('#modalRoot').append(mask, box);
   const close = () => {
+    if (!box.isConnected) return;
+    if (native) box.close();
     mask.remove(); box.remove();
     modalStack = modalStack.filter(m => m !== close);
     onClose && onClose();
   };
+  if (native) {
+    box.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+    box.addEventListener('click', e => {
+      const r=box.getBoundingClientRect();
+      if (e.target===box && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) close();
+    });
+  }
   modalStack.push(close);
   mask.addEventListener('click', close);
   box.querySelector('[data-close]').addEventListener('click', close);
@@ -103,7 +116,9 @@ export function drawer({ title, sub = '', body, footer, wide = false, iconName =
 /* ------------------------------ 确认框 ------------------------------ */
 export function confirmBox({ title = '请确认', text, okText = '确认', cancelText = '取消', danger = false }) {
   return new Promise(resolve => {
+    let accepted=false;
     const m = modal({
+      native:true, onClose:()=>resolve(accepted),
       title,
       iconName: 'shield',
       width: 460,
@@ -111,10 +126,10 @@ export function confirmBox({ title = '请确认', text, okText = '确认', cance
       footer: `<button class="btn" data-no>${cancelText}</button>
                <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-yes>${okText}</button>`
     });
-    let done = false;
-    m.el.querySelector('[data-no]').onclick = () => { done = true; m.close(); resolve(false); };
-    m.el.querySelector('[data-yes]').onclick = () => { done = true; m.close(); resolve(true); };
-    m.el.querySelector('[data-close]').onclick = () => { if (!done) resolve(false); };
+
+    m.el.querySelector('[data-no]').onclick = () => { m.close(); };
+    m.el.querySelector('[data-yes]').onclick = () => { accepted=true; m.close(); };
+
   });
 }
 

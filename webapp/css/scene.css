@@ -52,7 +52,7 @@
 
 /* ---------------- 楼层选择面板 ---------------- */
 .floor-panel{
-  position:absolute;left:5px;top:76px;width:120px;z-index:7;
+  position:absolute;left:5px;top:76px;width:132px;z-index:7;
   border-radius:5px;padding:4px;
   background:linear-gradient(180deg, rgba(6,20,36,.94), rgba(4,14,26,.92));
   border:1px solid rgba(60,140,190,.34);
@@ -87,7 +87,7 @@
   box-shadow:0 0 16px rgba(50,220,250,.35), inset 0 0 12px rgba(60,220,250,.20);
 }
 .fp-item.active .fp-id{color:#fff;text-shadow:0 0 10px rgba(120,240,255,.8);}
-.fp-item .fp-dot{width:6px;height:6px;border-radius:50%;margin-left:auto;background:#25e08c;box-shadow:0 0 8px #25e08c;}
+.fp-item .fp-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;margin-left:auto;background:#25e08c;box-shadow:0 0 8px #25e08c;}
 .fp-item .fp-dot.warning{background:#ffc73f;box-shadow:0 0 8px #ffc73f;}
 .fp-item .fp-dot.abnormal{background:#ff5566;box-shadow:0 0 8px #ff5566;animation:pulse 1.6s infinite;}
 
@@ -251,3 +251,110 @@
 .chart-box h4{font-size:12.5px;color:#cfe6f6;font-weight:600;letter-spacing:.4px;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
 .chart-box h4 em{font-style:normal;font-size:11px;color:#6f93b0;font-weight:400;margin-left:auto;}
 .chart-box svg{flex:1 1 auto;min-height:0;width:100%;}
+
+/* 建筑模型沿用指挥中心的深蓝底色与青色选中态。 */
+.model-stage {
+  position:absolute; inset:46px 0 48px 74px;
+  mask-image:linear-gradient(90deg,transparent,#000 8%),linear-gradient(0deg,transparent,#000 8% 87%,transparent);
+  mask-composite:intersect;
+}
+.model-stage canvas {display:block; touch-action:none;}
+.card-scene:is([data-view="model"],[data-view="map"]) {background:linear-gradient(155deg,#102d47,#061626 60%,#091e30);}
+.card-scene:not([data-view="map"]) :is(.scene-cam,.floor-focus),
+.card-scene:is([data-view="plan"],[data-view="chart"]) :is(.model-stage,.model-caption,.model-status) {display:none;}
+.model-caption {position:absolute;left:17px;top:13px;display:grid;gap:4px;pointer-events:none;}
+.model-caption strong {font-size:20px;letter-spacing:1px;}
+.model-caption span {font-size:12px;color:var(--c-text-2);}
+.model-status {
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+  background:#081d30;border:1px solid var(--c-line);border-radius:6px;padding:10px 15px;color:var(--c-text-2);
+}
+.model-status button {margin-left:8px;color:var(--c-cyan-l);text-decoration:underline;}
+.card-scene[data-view="model"] .compass {display:none;}
+button:focus-visible {outline:2px solid var(--c-cyan-l);outline-offset:-2px;}
+
+.model-pin,.model-room-tip {
+  position:absolute;z-index:3;background:#082637;color:#c6f8ff;border:1px solid #53afc6;
+  border-radius:5px;padding:4px 6px;font:600 12px/1.25 var(--font-cn);
+  box-shadow:0 3px 10px #03101980;white-space:nowrap;
+}
+.model-pin {display:flex;align-items:center;gap:4px;transform:translate(-50%,-100%);}
+.model-pin::after {content:"";width:5px;height:5px;position:absolute;bottom:-4px;left:50%;background:inherit;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);}
+.model-pin svg {width:14px;height:14px;}
+.model-pin.robots {color:#a4ffcf;border-color:#4ec794;}
+.model-pin.guards {color:#ffe5af;border-color:#d6ae70;}
+.model-room-tip {z-index:5;pointer-events:none;border-color:#6bdfcd;background:#073031;}
+.model-pin[hidden],.model-room-tip[hidden] {display:none;}
+@media (max-width:760px), (max-height:500px) and (max-width:1000px) {
+  html,body {height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;}
+  #stage {position:relative;inset:auto;width:min(100%,580px);height:auto;margin:0 auto;padding:8px;
+    display:flex;flex-direction:column;gap:10px;transform:none!important;}
+  #stage::after {display:none;}
+  #stage > .card,#stage > .hd,#stage > .nav {position:relative;inset:auto;width:100%;flex-shrink:0;}
+  #stage .hd {order:-4;height:52px;padding:0 6px;gap:8px;}
+  .hd .college,.hd-divider,.hd .weather,.hd .agent-run,.hd .clock,.hd-title p {display:none;}
+  .hd .logo {width:32px;height:32px;}
+  .hd-title {position:static;width:auto;text-align:left;}
+  .hd-title h1 {font-size:clamp(15px,4.2vw,22px);letter-spacing:0;}
+  .hd-right .sys-pill {padding:0 7px;font-size:11px;}
+  #stage .nav {order:-3;overflow-x:auto;padding:0;}
+  .nav-item {padding:0 12px;}
+  #stage .card-scene {order:-2;height:clamp(460px,64svh,560px);}
+  .card-scene .view-tabs {inset:6px 6px auto;display:grid;grid-template-columns:repeat(4,1fr);}
+  .view-tabs .vt {justify-content:center;height:36px;padding:0 2px;font-size:12px;letter-spacing:0;}
+  .card-scene .model-caption {left:12px;top:51px;gap:2px;}
+  .model-caption strong {font-size:17px;}
+  .model-caption span {font-size:11px;}
+  .card-scene .model-stage {inset:129px 0 84px;mask-image:none;}
+  .card-scene .floor-panel {left:6px;right:6px;top:92px;width:auto;padding:2px;box-shadow:none;}
+  .floor-panel .fp-name,.floor-panel .fp-hd {display:none;}
+  .floor-panel .fp-item {justify-content:center;gap:2px;height:31px;padding:0;}
+  .floor-panel .fp-id {width:auto;font-size:14px;}
+  .floor-panel .fp-list {display:grid;grid-template-columns:repeat(6,1fr);gap:2px;}
+  .card-scene .scene-tools {inset:auto 5px 5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:auto;padding:3px;gap:2px;}
+  .scene-tools .st-btn {justify-content:center;gap:3px;padding:0;height:34px;font-size:12px;letter-spacing:0;}
+  .card-scene .scene-ctrl {inset:51px 7px auto auto;flex-direction:row;}
+  .card-scene .scene-ctrl .compass {display:none;}
+  .scene-ctrl .zoom-box {display:flex;flex-direction:row;}
+  .scene-ctrl .zoom-box button {width:31px;height:31px;border:0;}
+  .card-scene.alt-view .scene-title {display:none;}
+  .card-scene .scene-cam {width:803px;height:578px;zoom:var(--map-scale);}
+  .card-scene[data-view="map"] .scene-cam {top:134px!important;}
+  .card-scene[data-view="map"] .floor-focus {display:none;}
+  .card-scene .plan-wrap,.card-scene .chart-wrap {padding:140px 6px 86px;}
+  .card-scene .chart-wrap {gap:4px;}
+  .card-scene .plan-head {left:10px;top:58px;gap:5px;}
+  .card-timeline {overflow-x:auto;}
+  .card-timeline .card-hd,.card-timeline .tl-wrap {min-width:680px;}
+  .three-wrap .three-side {left:6px;right:6px;top:auto;bottom:6px;width:auto;max-height:31%;overflow:auto;}
+  .three-wrap .three-hud {left:7px;top:6px;}
+  .three-wrap .three-legend {display:none;}
+}
+
+.route-guide {position:absolute;left:144px;bottom:68px;z-index:5;pointer-events:none;
+  padding:7px 12px;background:#081e2eee;border:1px solid #356774;border-left:3px solid #54dbb8;border-radius:5px;}
+.route-guide strong {font-size:12px;color:#97f2d9;}
+.route-guide ol {display:flex;gap:12px;list-style:none;counter-reset:stops;}
+.route-guide li {font-size:12px;color:#d8e8ec;counter-increment:stops;}
+.route-guide li::before {content:counter(stops);color:#e7be76;margin-right:4px;font-weight:700;}
+.route-stop {position:absolute;z-index:2;transform:translate(-50%,-100%);pointer-events:none;
+  font:bold 12px/19px var(--font-num);width:20px;text-align:center;color:#ffe8ae;background:#413222;
+  border:1px solid #efbd63;border-radius:50% 50% 50% 3px;box-shadow:0 2px 5px #08101b;}
+@media(min-width:761px) and (min-height:501px) {
+  .scene-tools {left:8px;right:8px;justify-content:center;}
+  .scene-tools .st-btn {padding:0 6px;gap:4px;}
+}
+@media(max-width:760px),(max-height:500px) and (max-width:1000px) {
+  .route-guide {bottom:85px;left:7px;right:7px;padding:4px 7px;}
+  .route-guide ol{gap:7px;flex-wrap:wrap;}
+  .route-guide li{font-size:11px;}
+  .card-scene[data-view="map"] .model-stage {bottom:126px;}
+}
+
+.route-projection {position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:hidden;}
+.route-projection polyline {fill:none;stroke-linejoin:round;stroke-linecap:round;}
+.route-projection .underlay {stroke:#082c36;stroke-width:7;opacity:.88;}
+.route-projection .trail {stroke:#2bdfaf;stroke-width:4;}
+.route-projection .direction {stroke:#e2fff0;stroke-width:2;stroke-dasharray:3 13;animation:patrol-travel 1s linear infinite;}
+@keyframes patrol-travel {to {stroke-dashoffset:-16;}}
+@media(prefers-reduced-motion:reduce) {.route-projection .direction {animation:none;}}

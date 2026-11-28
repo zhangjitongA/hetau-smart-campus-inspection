@@ -1,6 +1,6 @@
 {
   "buildingId": "BLD_TEACHING_RESEARCH",
-  "model": "../exports/hetau_teaching_building.glb",
+  "model": "./hetau_teaching_building.glb",
   "units": "m",
   "coordinateSystem": "building-local Z-up",
   "gltfCoordinateMapping": [

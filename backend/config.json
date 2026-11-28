@@ -1,0 +1,18 @@
+{
+  "timezone": "Asia/Shanghai",
+  "pair_tolerance_ms": 200,
+  "capture_tolerance_ms": 1000,
+  "dedup_seconds": 120,
+  "max_live_age_seconds": 300,
+  "rules_version": "demo-v1",
+  "model_thresholds": {"demo-detector-v1": 0.6},
+  "zones": {
+    "A": {
+      "camera_id": "CAM01",
+      "polygon": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]],
+      "boundary_margin": 0.02,
+      "restricted_start": "22:00",
+      "restricted_end": "06:00"
+    }
+  }
+}

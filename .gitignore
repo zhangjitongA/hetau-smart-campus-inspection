@@ -24,3 +24,9 @@ _scratch/
 .env.*
 config/local.*
 *.secret.json
+
+backend/.venv/
+backend/data/
+backend/test-results/
+__pycache__/
+*.pyc

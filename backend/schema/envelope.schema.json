@@ -1,0 +1,432 @@
+{
+  "$defs": {
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "note",
+          "title": "Kind",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "guard_report",
+            "maintenance",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "reported_by": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Reported By",
+          "type": "string"
+        },
+        "event_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Id"
+        }
+      },
+      "required": [
+        "kind",
+        "category",
+        "text",
+        "reported_by"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "observation",
+          "title": "Kind",
+          "type": "string"
+        },
+        "camera_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "zone_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Zone Id",
+          "type": "string"
+        },
+        "pair_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Pair Id",
+          "type": "string"
+        },
+        "rgb_asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rgb Asset Id"
+        },
+        "ir_asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ir Asset Id"
+        },
+        "depth_asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth Asset Id"
+        },
+        "inference_mode": {
+          "enum": [
+            "online",
+            "precomputed",
+            "simulated"
+          ],
+          "title": "Inference Mode",
+          "type": "string"
+        },
+        "model_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "coordinate_space": {
+          "const": "rgb_normalized_xyxy",
+          "default": "rgb_normalized_xyxy",
+          "title": "Coordinate Space",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "maxItems": 1000,
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "camera_id",
+        "zone_id",
+        "pair_id",
+        "inference_mode",
+        "model_id"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "Sensor": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sensor",
+          "title": "Kind",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "temperature",
+            "humidity",
+            "door_open"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "C",
+            "F",
+            "%",
+            "bool"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "metric",
+        "value",
+        "unit"
+      ],
+      "title": "Sensor",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "enum": [
+            "person",
+            "other"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "score",
+        "bbox"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Telemetry": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "telemetry",
+          "title": "Kind",
+          "type": "string"
+        },
+        "resource_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "resource_type": {
+          "enum": [
+            "camera",
+            "robot"
+          ],
+          "title": "Resource Type",
+          "type": "string"
+        },
+        "online": {
+          "title": "Online",
+          "type": "boolean"
+        },
+        "battery_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Battery Percent"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Position"
+        },
+        "coordinate_frame": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coordinate Frame"
+        }
+      },
+      "required": [
+        "kind",
+        "resource_id",
+        "resource_type",
+        "online"
+      ],
+      "title": "Telemetry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_id": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_record_id": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+      "title": "Source Record Id",
+      "type": "string"
+    },
+    "trace_id": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+      "title": "Trace Id",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "live",
+        "replay",
+        "simulated"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,100}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "scenario_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scenario At"
+    },
+    "payload": {
+      "discriminator": {
+        "mapping": {
+          "note": "#/$defs/Note",
+          "observation": "#/$defs/Observation",
+          "sensor": "#/$defs/Sensor",
+          "telemetry": "#/$defs/Telemetry"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Observation"
+        },
+        {
+          "$ref": "#/$defs/Telemetry"
+        },
+        {
+          "$ref": "#/$defs/Sensor"
+        },
+        {
+          "$ref": "#/$defs/Note"
+        }
+      ],
+      "title": "Payload"
+    }
+  },
+  "required": [
+    "source_id",
+    "source_record_id",
+    "trace_id",
+    "mode",
+    "run_id",
+    "captured_at",
+    "payload"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}

@@ -1,0 +1,4 @@
+record_id,captured_at,metric,value,unit
+sensor-001,2026-11-28T23:00:00+08:00,temperature,77,F
+sensor-002,2026-11-28T23:00:01+08:00,humidity,65,%
+sensor-003,2026-11-28T23:00:02+08:00,door_open,1,bool

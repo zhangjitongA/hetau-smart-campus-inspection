@@ -1,0 +1,190 @@
+/* =====================================================================
+   深圳河套学院智慧巡检指挥中心 — 基础样式
+   设计画布：1672 × 941，整体等比缩放至窗口
+   ===================================================================== */
+:root{
+  --c-bg-0:#03060f;
+  --c-bg-1:#061428;
+  --c-cyan:#34d3e8;
+  --c-cyan-l:#7ff0ff;
+  --c-cyan-d:#1a7fa8;
+  --c-blue:#1c74c4;
+  --c-blue-l:#4aa6ea;
+  --c-green:#25e08c;
+  --c-green-d:#0f7a4b;
+  --c-yellow:#ffc73f;
+  --c-yellow-d:#8a6412;
+  --c-red:#ff5566;
+  --c-red-d:#8e1b2b;
+  --c-text:#e8f4ff;
+  --c-text-2:#a9c8e2;
+  --c-text-3:#6f93b0;
+  --c-line:rgba(56,140,196,.45);
+  --font-cn:"HarmonyOS Sans SC","Source Han Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --font-num:"Bahnschrift SemiCondensed","Bahnschrift","DIN Alternate","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--c-bg-0);}
+body{
+  font-family:var(--font-cn);
+  color:var(--c-text);
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer;}
+ul{list-style:none;}
+h1,h2,h3{font-weight:700;}
+
+/* ---------------- 页面背景 ---------------- */
+#app-bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(1100px 520px at 50% -8%, rgba(22,80,130,.35), transparent 72%),
+    radial-gradient(760px 420px at 8% 108%, rgba(9,56,96,.30), transparent 72%),
+    radial-gradient(760px 420px at 92% 108%, rgba(9,56,96,.30), transparent 72%),
+    linear-gradient(180deg,#050c1a 0%, #03070f 48%, #01040a 100%);
+}
+#app-bg::before{
+  content:"";position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(60,150,210,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(60,150,210,.045) 1px, transparent 1px);
+  background-size:72px 72px;
+  mask-image:radial-gradient(120% 90% at 50% 40%, #000 35%, transparent 88%);
+}
+#app-bg::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* ---------------- 舞台 ---------------- */
+#stage{
+  position:absolute;left:50%;top:50%;
+  width:1672px;height:941px;
+  margin-left:-836px;margin-top:-470.5px;
+  transform-origin:center center;
+  z-index:1;
+}
+#stage::after{
+  /* 底部装饰横线 */
+  content:"";position:absolute;left:0;right:0;top:916px;height:1px;
+  background:linear-gradient(90deg,transparent, rgba(70,190,240,.55) 12%, rgba(70,190,240,.85) 50%, rgba(70,190,240,.55) 88%, transparent);
+  box-shadow:0 0 12px rgba(50,170,230,.35);
+}
+
+/* ---------------- 顶部 ---------------- */
+.hd{
+  position:absolute;left:0;top:0;width:1672px;height:60px;
+  display:flex;align-items:center;
+  padding:0 20px 0 14px;
+  background:
+    linear-gradient(180deg, rgba(12,38,66,.92) 0%, rgba(7,22,42,.55) 62%, rgba(5,16,32,.15) 100%),
+    radial-gradient(620px 90px at 50% 0%, rgba(30,110,180,.30), transparent 70%);
+  border-bottom:1px solid rgba(38,120,180,.30);
+}
+.hd::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:linear-gradient(90deg,transparent, rgba(80,200,255,.55) 18%, rgba(120,225,255,.85) 50%, rgba(80,200,255,.55) 82%, transparent);
+}
+.hd-left{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.logo{width:52px;height:41px;object-fit:contain;filter:drop-shadow(0 0 7px rgba(90,190,255,.35));}
+.college{padding-right:2px;}
+.college-cn{font-size:20px;font-weight:700;letter-spacing:.6px;line-height:1.15;color:#f2f9ff;}
+.college-en{font-size:10px;letter-spacing:.2px;color:#7fa6c6;line-height:1.3;}
+.hd-divider{width:1px;height:34px;margin-left:8px;background:linear-gradient(180deg,transparent,rgba(90,180,235,.55),transparent);}
+
+.hd-title{position:absolute;left:0;width:1180px;top:-2px;text-align:center;pointer-events:none;}
+.hd-title h1{
+  font-size:35px;font-weight:700;letter-spacing:1.2px;
+  background:linear-gradient(180deg,#ffffff 25%,#cfeaff 62%,#8fd0f5 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 26px rgba(70,170,255,.35);
+  line-height:1.12;
+}
+.hd-title p{
+  font-size:13.5px;letter-spacing:4.2px;color:#8db6d4;
+  margin-top:2px;text-shadow:0 0 10px rgba(40,120,190,.5);
+}
+.hd-right{display:flex;align-items:center;gap:14px;flex:0 0 auto;margin-left:auto;}
+.sys-pill{
+  display:flex;align-items:center;gap:7px;height:26px;padding:0 12px;
+  border:1px solid rgba(60,200,140,.42);border-radius:13px;
+  background:linear-gradient(180deg,rgba(14,60,44,.55),rgba(8,34,26,.5));
+  font-size:13px;color:#d8ffe9;
+  box-shadow:0 0 12px rgba(30,190,120,.18) inset;
+  transition:.18s;
+}
+.sys-pill:hover{border-color:rgba(80,235,170,.8);box-shadow:0 0 14px rgba(35,210,140,.35);}
+.dot{width:8px;height:8px;border-radius:50%;background:#3bf29a;box-shadow:0 0 8px #3bf29a;animation:pulse 2.4s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.86)}}
+.agent-run{display:flex;align-items:center;gap:6px;font-size:13px;color:#bfe4ff;white-space:nowrap;}
+.spark{width:6px;height:6px;border-radius:1px;background:#5ad4ff;box-shadow:0 0 8px #5ad4ff;transform:rotate(45deg);animation:pulse 1.8s infinite;}
+.weather{display:flex;align-items:center;gap:8px;padding-left:2px;}
+.w-icon{width:36px;height:33px;filter:drop-shadow(0 0 6px rgba(255,200,80,.35));}
+.w-txt{line-height:1.25;}
+.w-city{font-size:12px;color:#a7c8e0;}
+.w-temp{font-size:14px;font-weight:700;color:#fff;margin-left:4px;}
+.w-txt em{display:block;font-style:normal;font-size:11px;color:#7fa3bf;}
+.clock{padding-left:6px;border-left:1px solid rgba(70,150,200,.25);padding-right:2px;}
+.c-main{display:flex;align-items:baseline;gap:12px;}
+.c-main span{font-size:15px;color:#e6f4ff;letter-spacing:.4px;}
+.c-main b{font-family:var(--font-num);font-size:16px;color:#eaf8ff;letter-spacing:.6px;}
+.c-sub{display:flex;gap:16px;font-size:11px;color:#7fa3bf;margin-top:1px;padding-left:2px;}
+
+/* ---------------- 导航 ---------------- */
+.nav{
+  position:absolute;left:0;top:60px;width:1672px;height:46px;
+  display:flex;align-items:center;
+  padding:0 22px 0 58px;
+  gap:0;
+  background:linear-gradient(180deg, rgba(8,28,52,.72), rgba(4,14,28,.35));
+  border-bottom:1px solid rgba(40,120,175,.22);
+}
+.nav-item{
+  position:relative;height:46px;display:flex;align-items:center;gap:8px;
+  padding:0 33px;font-size:15px;color:#b9d6ec;letter-spacing:.8px;
+  transition:.16s;white-space:nowrap;
+}
+.nav-item .ic{width:20px;height:20px;opacity:.9;}
+.nav-item:hover{color:#eaf9ff;background:linear-gradient(180deg,rgba(30,110,175,.18),transparent);}
+.nav-item.active{
+  color:#ffffff;
+  background:linear-gradient(180deg, rgba(46,150,220,.42), rgba(18,74,130,.10) 78%, transparent);
+}
+.nav-item.active::before{
+  content:"";position:absolute;inset:3px -10px 6px -42px;border-radius:6px 6px 2px 2px;
+  background:linear-gradient(180deg, rgba(90,200,255,.20), rgba(30,110,180,.02));
+  box-shadow:inset 0 1px 0 rgba(140,230,255,.55), 0 -2px 18px rgba(50,170,240,.35);
+  border:1px solid rgba(90,200,245,.30);
+  pointer-events:none;
+}
+.nav-item.active::after{
+  content:"";position:absolute;left:16px;right:16px;bottom:0;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,#6fe6ff 25%,#9ff3ff 50%,#6fe6ff 75%,transparent);
+  box-shadow:0 0 14px rgba(100,225,255,.8);
+}
+.nav-sep{width:1px;height:16px;background:rgba(90,160,205,.28);margin:0 8px;}
+.nav-spacer{flex:1 1 auto;}
+.nav-badge{
+  margin-left:4px;padding:0 6px;height:16px;line-height:16px;border-radius:8px;
+  font-size:10px;background:rgba(255,80,100,.85);color:#fff;box-shadow:0 0 8px rgba(255,80,100,.5);
+}
+.nav-actions{display:flex;align-items:center;gap:10px;}
+.icon-btn{
+  width:28px;height:28px;border-radius:6px;display:grid;place-items:center;
+  border:1px solid rgba(70,150,200,.30);background:rgba(10,32,56,.5);transition:.16s;
+}
+.icon-btn:hover{border-color:rgba(110,220,255,.6);background:rgba(20,60,100,.6);box-shadow:0 0 12px rgba(50,170,240,.3);}
+.icon-btn .ic{width:16px;height:16px;}
+
+/* ---------------- 图标通用 ---------------- */
+.ic{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;flex:0 0 auto;
+}
+.ic svg{width:100%;height:100%;display:block;overflow:visible;}
+.ic-26{width:26px;height:26px;}
+.ic-28{width:28px;height:28px;}
+.ic-34{width:34px;height:34px;}
+.ic-tint{fill:#8fd4f5;}
